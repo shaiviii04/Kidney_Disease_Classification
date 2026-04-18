@@ -1,0 +1,5 @@
+flask==3.0.0
+tensorflow-cpu
+numpy
+opencv-python-headless
+Pillow

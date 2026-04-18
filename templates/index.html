@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kidney CT Classifier</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0c0f14;
+    --surface:  #141820;
+    --border:   #232a35;
+    --accent:   #4f9eff;
+    --accent2:  #a78bfa;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --success:  #34d399;
+    --warn:     #f59e0b;
+    --danger:   #f87171;
+    --mono:     'DM Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  header {
+    width: 100%;
+    padding: 28px 40px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+  }
+
+  header span {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+
+  main {
+    width: 100%;
+    max-width: 960px;
+    padding: 48px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .hero h2 {
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: -1px;
+    margin-bottom: 10px;
+  }
+
+  .hero h2 strong {
+    font-weight: 500;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  /* upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 16px;
+    padding: 52px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(79, 158, 255, 0.04);
+  }
+
+  .upload-zone input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .upload-icon {
+    font-size: 36px;
+    margin-bottom: 14px;
+    display: block;
+  }
+
+  .upload-zone h3 {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .upload-zone p {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .upload-zone .pill {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  /* preview strip */
+  #preview-strip {
+    display: none;
+    margin-top: 20px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    align-items: center;
+    gap: 16px;
+  }
+
+  #preview-strip img {
+    width: 64px; height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  #preview-strip .file-info { flex: 1; }
+  #preview-strip .file-name { font-size: 14px; font-weight: 500; }
+  #preview-strip .file-size { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* analyse button */
+  #analyse-btn {
+    display: block;
+    width: 100%;
+    margin-top: 20px;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    display: none;
+  }
+
+  #analyse-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  #analyse-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* loader */
+  #loader {
+    display: none;
+    text-align: center;
+    padding: 40px;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loader-steps {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .loader-steps .step { opacity: 0.3; transition: opacity 0.4s; }
+  .loader-steps .step.active { opacity: 1; color: var(--accent); }
+  .loader-steps .step.done { opacity: 0.6; color: var(--success); }
+
+  /* results */
+  #results { display: none; margin-top: 40px; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* prediction card */
+  .pred-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .pred-label {
+    font-size: 36px;
+    font-weight: 300;
+    letter-spacing: -1px;
+  }
+
+  .pred-label.cyst   { color: #60a5fa; }
+  .pred-label.normal { color: var(--success); }
+  .pred-label.stone  { color: var(--warn); }
+  .pred-label.tumor  { color: var(--danger); }
+
+  .pred-confidence {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .pred-bars { flex: 1; }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .bar-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 52px;
+    color: var(--muted);
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .bar-fill.cyst   { background: #60a5fa; }
+  .bar-fill.normal { background: var(--success); }
+  .bar-fill.stone  { background: var(--warn); }
+  .bar-fill.tumor  { background: var(--danger); }
+
+  .bar-pct {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    width: 38px;
+    text-align: right;
+  }
+
+  /* image grid */
+  .img-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .img-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .img-card img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    display: block;
+  }
+
+  .img-card-label {
+    padding: 10px 14px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* pipeline steps */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .pipe-step {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    background: var(--surface);
+  }
+
+  .pipe-step.done {
+    border-color: var(--success);
+    color: var(--success);
+    background: rgba(52, 211, 153, 0.07);
+  }
+
+  .pipe-arrow { color: var(--border); font-size: 14px; }
+
+  /* reset */
+  #reset-btn {
+    margin-top: 24px;
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  #reset-btn:hover { border-color: var(--text); color: var(--text); }
+
+  footer {
+    margin-top: auto;
+    padding: 24px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    position: relative;
+    z-index: 1;
+  }
+
+  .error-box {
+    background: rgba(248, 113, 113, 0.08);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--danger);
+    margin-top: 16px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🫘</div>
+  <h1>Kidney CT Classifier</h1>
+  <span>ResNet50 · Grad-CAM ROI · v1.0</span>
+</header>
+
+<main>
+  <div class="hero">
+    <h2>Automated <strong>Kidney Disease</strong> Detection</h2>
+    <p>Upload a CT scan image. The model generates a Grad-CAM heatmap,<br>
+       crops the kidney ROI, and classifies the condition.</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept="image/*">
+    <span class="upload-icon">⬆</span>
+    <h3>Drop CT scan image here</h3>
+    <p>or click to browse</p>
+    <span class="pill">JPG · PNG · BMP</span>
+  </div>
+
+  <div id="preview-strip">
+    <img id="preview-thumb" src="" alt="preview">
+    <div class="file-info">
+      <div class="file-name" id="file-name"></div>
+      <div class="file-size" id="file-size"></div>
+    </div>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <button id="analyse-btn">Analyse CT Scan</button>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-steps">
+      <div class="step" id="step-1">① Preprocessing image...</div>
+      <div class="step" id="step-2">② Generating Grad-CAM heatmap...</div>
+      <div class="step" id="step-3">③ Cropping kidney ROI...</div>
+      <div class="step" id="step-4">④ Running classification...</div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <div class="pipeline" id="pipeline-steps">
+      <span class="pipe-step done">Upload</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">Grad-CAM</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">ROI Crop</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">Classification</span>
+    </div>
+
+    <div class="section-label">Prediction</div>
+    <div class="pred-card">
+      <div>
+        <div class="pred-label" id="pred-label"></div>
+        <div class="pred-confidence" id="pred-confidence"></div>
+      </div>
+      <div class="pred-bars" id="pred-bars"></div>
+    </div>
+
+    <div class="section-label">Pipeline Visualisation</div>
+    <div class="img-grid">
+      <div class="img-card">
+        <img id="img-original" src="" alt="Original">
+        <div class="img-card-label">01 · original input</div>
+      </div>
+      <div class="img-card">
+        <img id="img-heatmap" src="" alt="Grad-CAM Heatmap">
+        <div class="img-card-label">02 · grad-cam heatmap</div>
+      </div>
+      <div class="img-card">
+        <img id="img-roi" src="" alt="ROI Crop">
+        <div class="img-card-label">03 · roi crop → model input</div>
+      </div>
+    </div>
+
+    <button id="reset-btn">← Analyse another image</button>
+  </div>
+</main>
+
+<footer>kidney-ct-classifier · for research use only · not a medical device</footer>
+
+<script>
+const fileInput   = document.getElementById('file-input');
+const uploadZone  = document.getElementById('upload-zone');
+const previewStrip= document.getElementById('preview-strip');
+const previewThumb= document.getElementById('preview-thumb');
+const fileName    = document.getElementById('file-name');
+const fileSize    = document.getElementById('file-size');
+const analyseBtn  = document.getElementById('analyse-btn');
+const loader      = document.getElementById('loader');
+const results     = document.getElementById('results');
+const errorBox    = document.getElementById('error-box');
+
+let selectedFile = null;
+
+// drag & drop
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('dragover');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    previewThumb.src = e.target.result;
+    previewStrip.style.display = 'flex';
+  };
+  reader.readAsDataURL(file);
+  fileName.textContent = file.name;
+  fileSize.textContent = (file.size / 1024).toFixed(1) + ' KB';
+  analyseBtn.style.display = 'block';
+  errorBox.style.display   = 'none';
+  results.style.display    = 'none';
+}
+
+analyseBtn.addEventListener('click', runAnalysis);
+
+async function runAnalysis() {
+  if (!selectedFile) return;
+
+  analyseBtn.disabled   = true;
+  loader.style.display  = 'block';
+  results.style.display = 'none';
+  errorBox.style.display= 'none';
+
+  // animate loader steps
+  const steps = ['step-1','step-2','step-3','step-4'];
+  steps.forEach(s => {
+    document.getElementById(s).className = 'step';
+  });
+
+  let stepIdx = 0;
+  const stepInterval = setInterval(() => {
+    if (stepIdx > 0) document.getElementById(steps[stepIdx-1]).className = 'step done';
+    if (stepIdx < steps.length) {
+      document.getElementById(steps[stepIdx]).className = 'step active';
+      stepIdx++;
+    }
+  }, 600);
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const res  = await fetch('/predict', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    clearInterval(stepInterval);
+    steps.forEach(s => document.getElementById(s).className = 'step done');
+
+    setTimeout(() => {
+      loader.style.display = 'none';
+      if (data.error) {
+        showError(data.error);
+      } else {
+        showResults(data);
+      }
+      analyseBtn.disabled = false;
+    }, 400);
+
+  } catch (err) {
+    clearInterval(stepInterval);
+    loader.style.display = 'none';
+    showError('Server error — make sure the Flask app is running.');
+    analyseBtn.disabled  = false;
+  }
+}
+
+function showError(msg) {
+  errorBox.textContent  = '⚠ ' + msg;
+  errorBox.style.display = 'block';
+}
+
+const CLASS_COLORS = {
+  Cyst: '#60a5fa', Normal: '#34d399', Stone: '#f59e0b', Tumor: '#f87171'
+};
+
+function showResults(data) {
+  // prediction label
+  const label = document.getElementById('pred-label');
+  label.textContent  = data.prediction;
+  label.className    = 'pred-label ' + data.prediction.toLowerCase();
+
+  document.getElementById('pred-confidence').textContent =
+    'Confidence: ' + (data.confidence * 100).toFixed(1) + '%';
+
+  // probability bars
+  const barsEl = document.getElementById('pred-bars');
+  barsEl.innerHTML = '';
+  Object.entries(data.probabilities)
+    .sort((a,b) => b[1] - a[1])
+    .forEach(([cls, prob]) => {
+      const pct = (prob * 100).toFixed(1);
+      barsEl.innerHTML += `
+        <div class="bar-row">
+          <span class="bar-name">${cls}</span>
+          <div class="bar-track">
+            <div class="bar-fill ${cls.toLowerCase()}"
+                 style="width:0%"
+                 data-target="${pct}"></div>
+          </div>
+          <span class="bar-pct">${pct}%</span>
+        </div>`;
+    });
+
+  // images
+  document.getElementById('img-original').src = 'data:image/jpeg;base64,' + data.original_b64;
+  document.getElementById('img-heatmap').src  = 'data:image/jpeg;base64,' + data.heatmap_b64;
+  document.getElementById('img-roi').src      = 'data:image/jpeg;base64,' + data.roi_b64;
+
+  results.style.display = 'block';
+
+  // animate bars after paint
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.bar-fill').forEach(bar => {
+      bar.style.width = bar.dataset.target + '%';
+    });
+  });
+}
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  selectedFile          = null;
+  fileInput.value       = '';
+  previewStrip.style.display = 'none';
+  analyseBtn.style.display   = 'none';
+  results.style.display      = 'none';
+  errorBox.style.display     = 'none';
+});
+</script>
+</body>
+</html>
