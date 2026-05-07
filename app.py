@@ -10,16 +10,13 @@ from flask import Flask, request, jsonify, render_template
 
 app = Flask(__name__)
 
-# ── Config ───────────────────────────────────────────────────────────────
 MODEL_PATH   = "resnet_roi_correct.keras"   # place your model file here
 CLASS_NAMES  = ["Cyst", "Normal", "Stone", "Tumor"]
 IMG_SIZE     = (224, 224)
 
-# ── Load model once at startup ───────────────────────────────────────────
 print("Loading model...")
 model = tf.keras.models.load_model(MODEL_PATH)
 
-# find last conv layer
 LAST_CONV = None
 for layer in reversed(model.layers):
     if isinstance(layer, tf.keras.layers.Conv2D):
@@ -27,13 +24,10 @@ for layer in reversed(model.layers):
         print(f"Last conv layer: {LAST_CONV}")
         break
 
-# verify
 print("All layer names (last 10):")
 for layer in model.layers[-10:]:
     print(f"  {layer.name} — {type(layer).__name__}")
 
-#LAST_CONV = None for layer in reversed(model.layers): if isinstance(layer, tf.keras.layers.Conv2D): 
-#LAST_CONV = layer.name break print(f"Model loaded. Last conv layer: {LAST_CONV}")
 
 def make_gradcam_heatmap(img_array):
     grad_model = tf.keras.models.Model(
@@ -61,7 +55,7 @@ def make_gradcam_heatmap(img_array):
 
     return heatmap.numpy(), predictions[0].numpy()
 
-# ── Grad-CAM ─────────────────────────────────────────────────────────────
+# Grad-CAM 
 # def make_gradcam_heatmap(img_array):
 #     grad_model = tf.keras.models.Model(
 #         inputs  = model.inputs,
@@ -91,19 +85,8 @@ def gradcam_crop(orig_rgb, padding=20):
 
     heatmap, probs = make_gradcam_heatmap(img_array)
 
-    # resize heatmap to original
     h, w = orig_rgb.shape[:2]
     heatmap_resized = cv2.resize(heatmap, (w, h))
-
-    # replace everything from heatmap_norm to overlay with this:
-    # heatmap_uint8 = np.uint8(255 * (heatmap_resized - heatmap_resized.min()) / 
-    #                      (heatmap_resized.max() - heatmap_resized.min() + 1e-8))
-    # heatmap_color = cv2.applyColorMap(heatmap_uint8, cv2.COLORMAP_INFERNO)
-    # heatmap_color = cv2.cvtColor(heatmap_color, cv2.COLOR_BGR2RGB)
-    # if heatmap_color.shape != orig_rgb.shape:
-    #     heatmap_color = cv2.resize(heatmap_color, (orig_rgb.shape[1], orig_rgb.shape[0]))
-    # overlay = (0.3 * orig_rgb + 0.7 * heatmap_color).astype(np.uint8)
-    # colourised overlay for display
 
     heatmap_norm  = np.uint8(255 * heatmap_resized)
     clahe         = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
@@ -114,7 +97,6 @@ def gradcam_crop(orig_rgb, padding=20):
 
     overlay = (0.4 * orig_rgb + 0.6 * heatmap_color).astype(np.uint8)
 
-    # bounding box from top-40% activations
     thresh = np.percentile(heatmap_resized, 60)
     binary = (heatmap_resized >= thresh).astype(np.uint8)
     coords = np.argwhere(binary)
@@ -141,7 +123,6 @@ def img_to_b64(arr):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-# ── Routes ────────────────────────────────────────────────────────────────
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -156,10 +137,8 @@ def predict():
     img   = Image.open(file.stream).convert("RGB")
     orig  = np.array(img)
 
-    # run pipeline
     roi, overlay, probs = gradcam_crop(orig)
 
-    # final prediction on ROI
     roi_input  = preprocess_input(
         np.expand_dims(roi.astype("float32"), 0))
     final_pred = model.predict(roi_input, verbose=0)[0]

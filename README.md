@@ -12,8 +12,8 @@ kidney_app/
 
 ## Setup
 
-1. Download your model from Kaggle and place it in the kidney_app/ folder:
-   - File: resnet_roi_correct.keras
+1. Download your model from given link and place it in the kidney_app/ folder:
+   - https://drive.google.com/file/d/16i9TVDuV0VXU9AvU49xit41U2DgBmxPM/view?usp=drive_link
 
 2. Create a virtual environment:
 ```bash
